@@ -4,6 +4,10 @@
 body { margin: 8px; }
 h1 { font-size: 1.5em; }
 
+select { min-height: 44px; font: 16px arial, sans-serif; }
+#controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+/* On phones the menu shrinks to share a line with the button. */
+#layout { flex: 1 1 7rem; width: 7rem; max-width: 17rem; }
 button { margin: 4px 5px 4px 0; padding: 0 12px; min-height: 44px; cursor: pointer; font: 0.9rem arial, sans-serif; }
 #generate_btn { font-size: 1.2rem; }
 

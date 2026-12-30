@@ -7,6 +7,8 @@
   const sampleButtons = document.querySelectorAll('.sample');
   const status = byId('status');
   const messages = byId('messages');
+  const layout = byId('layout');
+  const downloads = byId('downloads');
   const graph = byId('graphviz_svg_div');
 
   // The only things Graphviz needs for a drawing. Its output can also hold whatever a graph's
@@ -29,7 +31,8 @@
       }
       for (const { name, value } of [...element.attributes]) {
         const isLink = name === 'href' || name === 'xlink:href';
-        if (/^on/i.test(name) || name === 'style' || (isLink && !isSafeLink(value))) element.removeAttribute(name);
+        // Odd names come only from smuggled markup, and would make a saved file unreadable.
+        if (/^on|^[^a-z]|[^\w:-]/i.test(name) || name === 'style' || (isLink && !isSafeLink(value))) element.removeAttribute(name);
       }
     }
   }
@@ -87,14 +90,14 @@
   function drawGraph() {
     if (drawing) startGraphviz();
     status.textContent = '';
-    messages.hidden = graph.hidden = true;
+    messages.hidden = downloads.hidden = graph.hidden = true;
     graph.replaceChildren();
     drawing = true;
     slowTimer = setTimeout(() => {
       status.textContent = 'Still drawing. Big graphs can take minutes.';
       stopButton.hidden = false;
     }, 1000);
-    worker.postMessage(graphText.value);
+    worker.postMessage({ text: graphText.value, engine: layout.value });
   }
 
   function showResult(result) {
@@ -115,7 +118,7 @@
     const svg = new DOMParser().parseFromString(result.output, 'text/html').querySelector('svg');
     cleanDrawing(svg);
     graph.append(svg);
-    graph.hidden = false;
+    downloads.hidden = graph.hidden = false;
 
     const nodes = graph.querySelectorAll('.node').length;
     const edges = graph.querySelectorAll('.edge').length;
@@ -125,10 +128,64 @@
     else status.textContent = `Graph drawn: ${drawn}.`;
   }
 
+  function save(blob, name) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    link.click();
+    // The browser may still be reading it just after the click.
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  }
+
+  const svgFile = () => new Blob([new XMLSerializer().serializeToString(graph.querySelector('svg'))], { type: 'image/svg+xml' });
+
+  byId('svg_btn').addEventListener('click', () => save(svgFile(), 'graph.svg'));
+  byId('png_btn').addEventListener('click', async () => {
+    const picture = new Image();
+    picture.src = URL.createObjectURL(svgFile());
+    try {
+      await picture.decode();
+      // Double size, to look sharp, but within what phones' browsers can draw.
+      const { naturalWidth: width, naturalHeight: height } = picture;
+      const scale = Math.min(2, Math.sqrt(16e6 / (width * height)), 8000 / Math.max(width, height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(width * scale));
+      canvas.height = Math.max(1, Math.floor(height * scale));
+      canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+      const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!png) throw new Error('The browser made no PNG');
+      save(png, 'graph.png');
+    } catch (error) {
+      console.warn(error);
+      status.textContent = 'This graph could not be saved as PNG. Try SVG instead.';
+    } finally {
+      URL.revokeObjectURL(picture.src);
+    }
+  });
+
+  layout.addEventListener('change', drawGraph);
+
   // Choosing a sample replaces the text, so the person's own graph is kept until they bring it
   // back or write another. Text the page put there itself isn't worth keeping.
   let pageText = graphText.defaultValue;
   let ownGraph = '';
+
+  // Only what the person typed is stored, so samples don't replace it. Browsers can refuse
+  // storage, and then the graph just isn't kept.
+  const STORAGE_KEY = 'webgraphviz-graph';
+  try {
+    graphText.value = localStorage.getItem(STORAGE_KEY) ?? graphText.value;
+  } catch (error) {
+    console.warn(error);
+  }
+  graphText.addEventListener('input', () => {
+    try {
+      if (graphText.value.trim()) localStorage.setItem(STORAGE_KEY, graphText.value);
+      else localStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+      console.warn(error);
+    }
+  });
 
   generateButton.addEventListener('click', drawGraph);
   stopButton.addEventListener('click', () => {

@@ -10,7 +10,7 @@
 		'wasm-unsafe-eval' is for browsers that apply this policy to graphviz-worker.js too, as
 		Graphviz is WebAssembly. It doesn't allow eval. -->
 	<meta http-equiv="Content-Security-Policy"
-		content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src https://greeky.report-uri.com; base-uri 'none'; form-action 'none'">
+		content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src https://greeky.report-uri.com; base-uri 'none'; form-action 'none'">
 	<script type="text/json" id="csp-report-uri">
 	{"keys" : ["blockedURI", "columnNumber", "disposition", "documentURI", "effectiveDirective", "lineNumber", "originalPolicy", "referrer", "sample", "sourceFile", "statusCode", "violatedDirective"],
 	"reportUri" : "https://greeky.report-uri.com/r/d/csp/enforce"}
@@ -29,23 +29,41 @@
 	<button class="sample" data-sample="sample3_text" disabled>Program profile</button>
 	<button class="sample" data-sample="sample4_text" disabled>State machine</button>
 	<button class="sample" data-sample="sample5_text" disabled>Left to right</button>
+	<button class="sample" data-sample="sample6_text" disabled>Tables</button>
 	<button id="restore_btn" hidden>Bring back my graph</button>
 
-	<textarea id="graphviz_data" rows="25" spellcheck="false" autocapitalize="off" aria-describedby="privacy">
+	<textarea id="graphviz_data" rows="25" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="privacy">
 digraph G {
   "Welcome" -> "To"
   "To" -> "Web"
   "To" -> "Graphviz!"
 }
 </textarea>
-	<p id="privacy">Your graph is private: it never leaves your browser.</p>
+	<p id="privacy">Your graph is private: it never leaves your browser, which keeps it for your next visit. To remove it, empty the box.</p>
 
-	<button id="generate_btn" disabled>Loading...</button>
-	<button id="stop_btn" hidden>Stop drawing</button>
+	<div id="controls">
+		<label for="layout">Layout:</label>
+		<select id="layout" autocomplete="off" aria-describedby="layout_note">
+			<option value="dot">dot: top to bottom</option>
+			<option value="neato">neato: springs</option>
+			<option value="fdp">fdp: springs, with clusters</option>
+			<option value="circo">circo: circles</option>
+			<option value="twopi">twopi: rings around a centre</option>
+			<option value="osage">osage: packed boxes</option>
+			<option value="patchwork">patchwork: tiles</option>
+		</select>
+		<button id="generate_btn" disabled>Loading...</button>
+		<button id="stop_btn" hidden>Stop drawing</button>
+	</div>
+	<small id="layout_note">If your graph sets its own layout, that is used instead.</small>
 
 	<p id="status" role="status"></p>
 	<pre id="messages" hidden></pre>
 	<div id="graphviz_svg_div" role="region" aria-label="Graph" tabindex="0" hidden></div>
+	<p id="downloads" hidden>
+		<button id="svg_btn">Save as SVG</button>
+		<button id="png_btn">Save as PNG</button>
+	</p>
 </main>
 
 <script type="text/vnd.graphviz" id="sample1_text">
@@ -358,6 +376,25 @@ digraph finite_state_machine {
 digraph g{
   rankdir=LR;
   "webgraphviz" -> "@" -> "gmail" -> "." -> "com"
+}
+</script>
+<script type="text/vnd.graphviz" id="sample6_text">
+digraph library {
+  rankdir=LR;
+  node [shape=plain, fontname="Helvetica"];
+  books [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+      <tr><td bgcolor="gold:orange"><b>Books</b></td></tr>
+      <tr><td port="title">Title</td></tr>
+      <tr><td port="author">Author</td></tr>
+    </table>>];
+  authors [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="6">
+      <tr><td bgcolor="lightblue:deepskyblue"><b>Authors</b></td></tr>
+      <tr><td port="name">Name</td></tr>
+      <tr><td port="born">Born</td></tr>
+    </table>>];
+  books:author -> authors:name;
 }
 </script>
 </body>

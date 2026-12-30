@@ -4,10 +4,10 @@ importScripts('./viz-global.js');
 const loading = Viz.instance();
 loading.then(() => postMessage({ ready: true }), (error) => postMessage({ failedToStart: String(error) }));
 
-addEventListener('message', async ({ data: text }) => {
+addEventListener('message', async ({ data: { text, engine } }) => {
   const viz = await loading;
   try {
-    postMessage({ result: viz.render(text, { format: 'svg' }) });
+    postMessage({ result: viz.render(text, { format: 'svg', engine }) });
   } catch (error) {
     postMessage({ crash: String(error) });
   }
