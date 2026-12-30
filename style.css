@@ -9,6 +9,8 @@ button { margin: 4px 5px 4px 0; padding: 0 12px; min-height: 44px; cursor: point
 
 /* 16px, as phones zoom in on a box with smaller text. */
 textarea { display: block; box-sizing: border-box; width: 100%; max-width: 52rem; margin-top: 4px; font: 16px monospace; }
+/* Shorter on phones, so that the graph below it is easier to find. */
+@media (max-width: 600px) { textarea { height: 18em; } }
 #privacy { font-size: 0.85rem; }
 
 #messages { padding: 8px 12px; border-left: 4px solid #b00020; background: #fdecee; white-space: pre-wrap; overflow-wrap: anywhere; }
