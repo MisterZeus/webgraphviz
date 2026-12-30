@@ -1,87 +1,103 @@
-// Delay loading any function until the html dom has loaded. All functions are
-// defined in this top level function to ensure private scope.
-jQuery(document).ready(function () {
+(() => {
+  const byId = (id) => document.getElementById(id);
+  const graphText = byId('graphviz_data');
+  const generateButton = byId('generate_btn');
+  const sampleButtons = document.querySelectorAll('.sample');
+  const status = byId('status');
+  const messages = byId('messages');
+  const graph = byId('graphviz_svg_div');
 
-  // Installs error handling.
-  jQuery.ajaxSetup({
-    error: function (resp, e) {
-      if (resp.status == 0) {
-        alert('You are offline!!\n Please Check Your Network.');
-      } else if (resp.status == 404) {
-        alert('Requested URL not found.');
-      } else if (resp.status == 500) {
-        alert('Internel Server Error:\n\t' + resp.responseText);
-      } else if (e == 'parsererror') {
-        alert('Error.\nParsing JSON Request failed.');
-      } else if (e == 'timeout') {
-        alert('Request timeout.');
-      } else {
-        alert('Unknown Error.\n' + resp.responseText);
+  // The only things Graphviz needs for a drawing. Its output can also hold whatever a graph's
+  // author smuggled in through an attribute such as fontname, so everything else is dropped.
+  const DRAWING_ELEMENTS = new Set(['svg', 'g', 'title', 'a', 'path', 'polygon', 'polyline', 'ellipse',
+    'circle', 'rect', 'line', 'text', 'tspan', 'defs', 'linearGradient', 'radialGradient', 'stop']);
+
+  // Removes anything that isn't part of a drawing, and links that could run code.
+  function cleanDrawing(svg) {
+    for (const element of [svg, ...svg.querySelectorAll('*')]) {
+      if (!DRAWING_ELEMENTS.has(element.localName)) {
+        element.remove();
+        continue;
+      }
+      for (const { name, value } of [...element.attributes]) {
+        const isLink = name === 'href' || name === 'xlink:href';
+        if (/^on/i.test(name) || name === 'style' || (isLink && !isSafeLink(value))) element.removeAttribute(name);
       }
     }
-  });  // error:function()
-
-  var generate_btn = jQuery('#generate_btn');
-  var sample_1_btn = jQuery('#sample_1_btn');
-  var sample_2_btn = jQuery('#sample_2_btn');
-  var sample_3_btn = jQuery('#sample_3_btn');
-  var sample_4_btn = jQuery('#sample_4_btn');
-  var sample_5_btn = jQuery('#sample_5_btn');
-
-  var svg_div = jQuery('#graphviz_svg_div');
-  var graphviz_data_textarea = jQuery('#graphviz_data');
-
-  function InsertGraphvizText(text) {
-    graphviz_data_textarea.val(text);
   }
 
-  function UpdateGraphviz() {
-    svg_div.html("");
-    var data = graphviz_data_textarea.val();
-    // Generate the Visualization of the Graph into "svg".
-    var svg = Viz(data, "svg");
-    svg_div.html("<hr>" + svg);
+  function isSafeLink(link) {
+    try {
+      return ['http:', 'https:', 'mailto:'].includes(new URL(link, location.href).protocol);
+    } catch {
+      return false;
+    }
   }
 
-  // Startup function: call UpdateGraphviz
-  jQuery(function () {
-    // The buttons are disabled, enable them now that this script
-    // has loaded.
-    generate_btn.removeAttr("disabled")
-      .text("Generate Graph!");
+  function explainFailure(error) {
+    if (/memory/i.test(error?.message ?? error)) return 'This graph is too big for this page to draw. Try one with fewer links.';
+    return 'No graph found. It should look something like this: digraph { a -> b }';
+  }
 
-    sample_1_btn.removeAttr("disabled");
-    sample_2_btn.removeAttr("disabled");
-    sample_3_btn.removeAttr("disabled");
-    sample_4_btn.removeAttr("disabled");
-    sample_5_btn.removeAttr("disabled");
-  });
+  function drawGraph() {
+    status.textContent = '';
+    messages.hidden = graph.hidden = true;
+    graph.replaceChildren();
 
-  // Bind actions to form buttons.
-  generate_btn.click(UpdateGraphviz);
+    // viz.js reserves one byte per character, but accents and other scripts take more, which cut
+    // the end off the graph. A padded comment means that only padding is lost.
+    const text = graphText.value;
+    const extraBytes = new TextEncoder().encode(text).length - text.length;
 
-  sample_1_btn.click(function () {
-    InsertGraphvizText(jQuery("#sample1_text").html().trim());
-    UpdateGraphviz();
-  });
+    let output;
+    try {
+      output = Viz(`${text}\n//${' '.repeat(extraBytes)}`, 'svg');
+    } catch (error) {
+      console.warn(error);
+      status.textContent = explainFailure(error);
+      return;
+    }
 
-  sample_2_btn.click(function () {
-    InsertGraphvizText(jQuery("#sample2_text").html().trim());
-    UpdateGraphviz();
-  });
+    // Graphviz writes its errors and warnings before the drawing, and sometimes inside it.
+    const start = output.indexOf('<?xml');
+    const complaints = [start < 0 ? output : output.slice(0, start)];
+    // A document made by DOMParser is inert: nothing in it runs or loads.
+    const svg = start < 0 ? null : new DOMParser().parseFromString(output.slice(start), 'text/html').querySelector('svg');
+    if (svg) {
+      cleanDrawing(svg);
+      for (const group of [svg, ...svg.querySelectorAll('g, a')]) {
+        for (const node of [...group.childNodes]) {
+          if (node.nodeType === Node.TEXT_NODE && node.data.trim()) {
+            complaints.push(node.data);
+            node.remove();
+          }
+        }
+      }
+      graph.append(svg);
+      graph.hidden = false;
+    }
 
-  sample_3_btn.click(function () {
-    InsertGraphvizText(jQuery("#sample3_text").html().trim());
-    UpdateGraphviz();
-  });
+    const complaint = complaints.map((text) => text.replaceAll('<unknown>:1: ', '').trim()).filter(Boolean).join('\n');
+    messages.textContent = complaint;
+    messages.hidden = !complaint;
 
-  sample_4_btn.click(function () {
-    InsertGraphvizText(jQuery("#sample4_text").html().trim());
-    UpdateGraphviz();
-  });
+    const nodes = graph.querySelectorAll('.node').length;
+    const edges = graph.querySelectorAll('.edge').length;
+    const drawn = `${nodes} ${nodes === 1 ? 'node' : 'nodes'} and ${edges} ${edges === 1 ? 'edge' : 'edges'}`;
+    if (!svg) status.textContent = 'Graphviz could not draw this graph:';
+    else if (/^Error/m.test(complaint)) status.textContent = `Graphviz found an error, so only part of the graph may be drawn (${drawn}):`;
+    else if (complaint) status.textContent = `Graph drawn, with warnings (${drawn}):`;
+    else status.textContent = `Graph drawn: ${drawn}.`;
+  }
 
-  sample_5_btn.click(function () {
-    InsertGraphvizText(jQuery("#sample5_text").html().trim());
-    UpdateGraphviz();
-  });
-});
+  generateButton.addEventListener('click', drawGraph);
+  for (const button of sampleButtons) {
+    button.addEventListener('click', () => {
+      graphText.value = byId(button.dataset.sample).textContent.trim();
+      drawGraph();
+    });
+    button.disabled = false;
+  }
+  generateButton.textContent = 'Generate graph';
+  generateButton.disabled = false;
+})();

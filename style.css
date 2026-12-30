@@ -1,0 +1,14 @@
+body { margin: 8px; }
+h1 { font-size: 1.5em; }
+
+button { margin: 4px 5px 4px 0; padding: 0 12px; min-height: 44px; cursor: pointer; font: 0.9rem arial, sans-serif; }
+#generate_btn { font-size: 1.2rem; }
+
+/* 16px, as phones zoom in on a box with smaller text. */
+textarea { display: block; box-sizing: border-box; width: 100%; max-width: 52rem; margin-top: 4px; font: 16px monospace; }
+#privacy { font-size: 0.85rem; }
+
+#messages { padding: 8px 12px; border-left: 4px solid #b00020; background: #fdecee; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Wide graphs scroll here, so the page itself doesn't. */
+#graphviz_svg_div { overflow-x: auto; border-top: 1px solid #999; padding-top: 8px; }

@@ -2,54 +2,50 @@
 <html lang="en">
 <head>
 	<meta charset="utf-8">
-	<meta http-equiv="X-UA-Compatible" content="IE=edge">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Web GraphViz</title>
-	<meta name="description" content="Web GraphViz allows you to draw pretty diagrams using the Dot definition language.">
+	<title>WebGraphviz</title>
+	<meta name="description" content="WebGraphviz draws diagrams in your browser from Graphviz's DOT language.">
+	<link rel="stylesheet" href="./style.css">
+	<!-- A graph can carry links and markup, so nothing but this site's own scripts may run. -->
+	<meta http-equiv="Content-Security-Policy"
+		content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://greeky.report-uri.com; base-uri 'none'; form-action 'none'">
 	<script type="text/json" id="csp-report-uri">
 	{"keys" : ["blockedURI", "columnNumber", "disposition", "documentURI", "effectiveDirective", "lineNumber", "originalPolicy", "referrer", "sample", "sourceFile", "statusCode", "violatedDirective"],
 	"reportUri" : "https://greeky.report-uri.com/r/d/csp/enforce"}
 	</script>
-	<script defer src="./jquery-4.0.0.min.js"></script>
+	<script src="/csp-report.js"></script>
 	<script defer src="./viz.js"></script>
 	<script defer src="./site.js"></script>
-  </head>
+</head>
 <body>
-	<noscript>This webpage will not work correctly without <a href="https://en.wikipedia.org/wiki/JavaScript">Javascript</a>. Please turn Javascript on in your internet browser.</noscript>
-<h2>WebGraphviz is <a href="https://www.graphviz.org/">Graphviz</a> in your browser.</h2>
-<p>Enter your graphviz data into the Text Area:</p>
-<p style="font-size:75%">(Your Graphviz data is private and never harvested)</p>
+<main>
+	<noscript>This page needs <a href="https://en.wikipedia.org/wiki/JavaScript">JavaScript</a>. Please turn it on in your browser.</noscript>
+	<h1>WebGraphviz is <a href="https://www.graphviz.org/">Graphviz</a> in your browser.</h1>
+	<p><label for="graphviz_data">Enter your graph in Graphviz's DOT language, or try an example:</label></p>
 
-<button id="sample_1_btn" disabled>Sample 1</button>
-<button id="sample_2_btn" disabled>Sample 2</button>
-<button id="sample_3_btn" disabled>Sample 3</button>
-<button id="sample_4_btn" disabled>Sample 4</button>
-<button id="sample_5_btn" disabled>Sample 5</button>
+	<button class="sample" data-sample="sample1_text" disabled>Clusters</button>
+	<button class="sample" data-sample="sample2_text" disabled>Unix family tree</button>
+	<button class="sample" data-sample="sample3_text" disabled>Program profile</button>
+	<button class="sample" data-sample="sample4_text" disabled>State machine</button>
+	<button class="sample" data-sample="sample5_text" disabled>Left to right</button>
 
-<style>
-  button { margin:4px; cursor:pointer; font-size: 70%; font-family: arial,sans-serif; margin-right: 5px }
-</style>
-	
-<br>
-<textarea id="graphviz_data" rows="25" cols="100">
+	<textarea id="graphviz_data" rows="25" spellcheck="false" autocapitalize="off" aria-describedby="privacy">
 digraph G {
   "Welcome" -> "To"
   "To" -> "Web"
-  "To" -> "GraphViz!"
+  "To" -> "Graphviz!"
 }
 </textarea>
-<p>
+	<p id="privacy">Your graph is private: it never leaves your browser.</p>
 
-<button id="generate_btn" disabled style="font-size: 120%">
-	<b>Loading...</b>
-</button>
+	<button id="generate_btn" disabled>Loading...</button>
 
-<div id="graphviz_svg_div">
-  <!-- Target for dynamic svg generation -->
-</div>
-</body>
+	<p id="status" role="status"></p>
+	<pre id="messages" hidden></pre>
+	<div id="graphviz_svg_div" role="region" aria-label="Graph" tabindex="0" hidden></div>
+</main>
 
-<script type="bogus" id="sample1_text">
+<script type="text/vnd.graphviz" id="sample1_text">
 digraph G {
 	subgraph cluster_0 {
 		style=filled;
@@ -75,7 +71,7 @@ digraph G {
 	end [shape=Msquare];
 }
 </script>
-<script type="bogus" id="sample2_text">
+<script type="text/vnd.graphviz" id="sample2_text">
 digraph "unix" {
 	graph [	fontname = "Helvetica-Oblique",
 		fontsize = 36,
@@ -181,7 +177,7 @@ digraph "unix" {
 	"System V.2" -> "System V.3";
 }
 </script>
-<script type="bogus" id="sample3_text">
+<script type="text/vnd.graphviz" id="sample3_text">
 digraph prof {
 	ratio = fill;
 	node [style=filled];
@@ -333,7 +329,7 @@ sprintf [color="0.650 0.200 1.000"];
 term [color="0.650 0.200 1.000"];
 }
 </script>
-<script type="bogus" id="sample4_text">
+<script type="text/vnd.graphviz" id="sample4_text">
 digraph finite_state_machine {
 	rankdir=LR;
 	size="8,5"
@@ -355,10 +351,11 @@ digraph finite_state_machine {
 	LR_8 -> LR_5 [ label = "S(a)" ];
 }
 </script>
-<script type="bogus" id="sample5_text">
+<script type="text/vnd.graphviz" id="sample5_text">
 digraph g{
   rankdir=LR;
   "webgraphviz" -> "@" -> "gmail" -> "." -> "com"
 }
 </script>
+</body>
 </html>
