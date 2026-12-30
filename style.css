@@ -1,3 +1,6 @@
+/* Follows the device's light or dark setting. */
+:root { color-scheme: light dark; }
+
 body { margin: 8px; }
 h1 { font-size: 1.5em; }
 
@@ -9,6 +12,14 @@ textarea { display: block; box-sizing: border-box; width: 100%; max-width: 52rem
 #privacy { font-size: 0.85rem; }
 
 #messages { padding: 8px 12px; border-left: 4px solid #b00020; background: #fdecee; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (prefers-color-scheme: dark) {
+  body { background: #121212; color: #eee; }
+  a { color: #9ecbff; }
+  a:visited { color: #cdb4ff; }
+  #messages { border-color: #ff8a9a; background: #3d1a20; }
+}
 
 /* Wide graphs scroll here, so the page itself doesn't. */
 #graphviz_svg_div { overflow-x: auto; border-top: 1px solid #999; padding-top: 8px; }
+/* Graphs choose their own colours and expect white paper, in dark mode too. */
+#graphviz_svg_div svg { background: white; }

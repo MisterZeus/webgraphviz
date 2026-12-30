@@ -2,6 +2,7 @@
   const byId = (id) => document.getElementById(id);
   const graphText = byId('graphviz_data');
   const generateButton = byId('generate_btn');
+  const restoreButton = byId('restore_btn');
   const sampleButtons = document.querySelectorAll('.sample');
   const status = byId('status');
   const messages = byId('messages');
@@ -90,10 +91,25 @@
     else status.textContent = `Graph drawn: ${drawn}.`;
   }
 
+  // Choosing a sample replaces the text, so the person's own graph is kept until they bring it
+  // back or write another. Text the page put there itself isn't worth keeping.
+  let pageText = graphText.defaultValue;
+  let ownGraph = '';
+
   generateButton.addEventListener('click', drawGraph);
+  restoreButton.addEventListener('click', () => {
+    graphText.value = ownGraph;
+    restoreButton.hidden = true;
+    graphText.focus();
+    drawGraph();
+  });
   for (const button of sampleButtons) {
     button.addEventListener('click', () => {
-      graphText.value = byId(button.dataset.sample).textContent.trim();
+      if (graphText.value.trim() && graphText.value !== pageText) {
+        ownGraph = graphText.value;
+        restoreButton.hidden = false;
+      }
+      graphText.value = pageText = byId(button.dataset.sample).textContent.trim();
       drawGraph();
     });
     button.disabled = false;
