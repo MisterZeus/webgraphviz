@@ -6,15 +6,16 @@
 	<title>WebGraphviz</title>
 	<meta name="description" content="WebGraphviz draws diagrams in your browser from Graphviz's DOT language.">
 	<link rel="stylesheet" href="./style.css">
-	<!-- A graph can carry links and markup, so nothing but this site's own scripts may run. -->
+	<!-- A graph can carry links and markup, so nothing but this site's own scripts may run.
+		'wasm-unsafe-eval' is for browsers that apply this policy to graphviz-worker.js too, as
+		Graphviz is WebAssembly. It doesn't allow eval. -->
 	<meta http-equiv="Content-Security-Policy"
-		content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://greeky.report-uri.com; base-uri 'none'; form-action 'none'">
+		content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src https://greeky.report-uri.com; base-uri 'none'; form-action 'none'">
 	<script type="text/json" id="csp-report-uri">
 	{"keys" : ["blockedURI", "columnNumber", "disposition", "documentURI", "effectiveDirective", "lineNumber", "originalPolicy", "referrer", "sample", "sourceFile", "statusCode", "violatedDirective"],
 	"reportUri" : "https://greeky.report-uri.com/r/d/csp/enforce"}
 	</script>
 	<script src="/csp-report.js"></script>
-	<script defer src="./viz.js"></script>
 	<script defer src="./site.js"></script>
 </head>
 <body>
@@ -40,6 +41,7 @@ digraph G {
 	<p id="privacy">Your graph is private: it never leaves your browser.</p>
 
 	<button id="generate_btn" disabled>Loading...</button>
+	<button id="stop_btn" hidden>Stop drawing</button>
 
 	<p id="status" role="status"></p>
 	<pre id="messages" hidden></pre>

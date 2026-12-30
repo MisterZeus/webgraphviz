@@ -2,6 +2,7 @@
   const byId = (id) => document.getElementById(id);
   const graphText = byId('graphviz_data');
   const generateButton = byId('generate_btn');
+  const stopButton = byId('stop_btn');
   const restoreButton = byId('restore_btn');
   const sampleButtons = document.querySelectorAll('.sample');
   const status = byId('status');
@@ -13,12 +14,18 @@
   const DRAWING_ELEMENTS = new Set(['svg', 'g', 'title', 'a', 'path', 'polygon', 'polyline', 'ellipse',
     'circle', 'rect', 'line', 'text', 'tspan', 'defs', 'linearGradient', 'radialGradient', 'stop']);
 
-  // Removes anything that isn't part of a drawing, and links that could run code.
+  // Removes anything that isn't part of a drawing, and links that could run code. Graphviz writes
+  // gradient colours as inline styles, which the page's security policy blocks, so they become attributes.
   function cleanDrawing(svg) {
     for (const element of [svg, ...svg.querySelectorAll('*')]) {
       if (!DRAWING_ELEMENTS.has(element.localName)) {
         element.remove();
         continue;
+      }
+      const [, colour, opacity] = element.getAttribute('style')?.match(/^stop-color:([^;]+);stop-opacity:([\d.]+)/) ?? [];
+      if (element.localName === 'stop' && colour) {
+        element.setAttribute('stop-color', colour);
+        element.setAttribute('stop-opacity', parseFloat(opacity));
       }
       for (const { name, value } of [...element.attributes]) {
         const isLink = name === 'href' || name === 'xlink:href';
@@ -35,59 +42,86 @@
     }
   }
 
-  function explainFailure(error) {
-    if (/memory/i.test(error?.message ?? error)) return 'This graph is too big for this page to draw. Try one with fewer links.';
-    return 'No graph found. It should look something like this: digraph { a -> b }';
+  let worker;
+  let drawing = false;
+  let slowTimer;
+
+  // Also used to stop a drawing, as ending the worker is the only way to interrupt Graphviz.
+  function startGraphviz() {
+    worker?.terminate();
+    finishDrawing();
+    worker = new Worker('./graphviz-worker.js');
+    worker.addEventListener('message', ({ data }) => {
+      if (data.ready) {
+        generateButton.textContent = 'Generate graph';
+        for (const button of [generateButton, ...sampleButtons]) button.disabled = false;
+      } else if (data.failedToStart) {
+        failToStart(data.failedToStart);
+      } else if (data.crash) {
+        console.warn(data.crash);
+        // A crash can leave Graphviz's memory in a mess, so start afresh.
+        startGraphviz();
+        status.textContent = 'This graph is too big or complex for this page to draw. Try one with fewer links.';
+      } else {
+        finishDrawing();
+        showResult(data.result);
+      }
+    });
+    worker.addEventListener('error', (event) => failToStart(event.message));
+  }
+
+  function failToStart(reason) {
+    console.warn(reason);
+    finishDrawing();
+    generateButton.textContent = 'Generate graph';
+    for (const button of [generateButton, ...sampleButtons]) button.disabled = true;
+    status.textContent = 'Graphviz could not start. Try reloading the page, or a newer browser.';
+  }
+
+  function finishDrawing() {
+    drawing = false;
+    clearTimeout(slowTimer);
+    stopButton.hidden = true;
   }
 
   function drawGraph() {
+    if (drawing) startGraphviz();
     status.textContent = '';
     messages.hidden = graph.hidden = true;
     graph.replaceChildren();
+    drawing = true;
+    slowTimer = setTimeout(() => {
+      status.textContent = 'Still drawing. Big graphs can take minutes.';
+      stopButton.hidden = false;
+    }, 1000);
+    worker.postMessage(graphText.value);
+  }
 
-    // viz.js reserves one byte per character, but accents and other scripts take more, which cut
-    // the end off the graph. A padded comment means that only padding is lost.
-    const text = graphText.value;
-    const extraBytes = new TextEncoder().encode(text).length - text.length;
+  function showResult(result) {
+    // Graphviz has only a few fonts' measurements, so it guesses text widths for the rest and
+    // says so for nearly every font and accent. The graph is still drawn, so leave those out.
+    const complaints = result.errors.filter(({ message }) => !/no hard-coded metrics|non-ASCII character/.test(message));
+    messages.textContent = complaints.map(({ level, message }) => `${level === 'error' ? 'Error' : 'Warning'}: ${message}`).join('\n');
+    messages.hidden = !complaints.length;
 
-    let output;
-    try {
-      output = Viz(`${text}\n//${' '.repeat(extraBytes)}`, 'svg');
-    } catch (error) {
-      console.warn(error);
-      status.textContent = explainFailure(error);
+    if (result.status !== 'success') {
+      status.textContent = complaints.length ? 'Graphviz could not draw this graph:'
+        : 'No graph found. It should look something like this: digraph { a -> b }';
       return;
     }
 
-    // Graphviz writes its errors and warnings before the drawing, and sometimes inside it.
-    const start = output.indexOf('<?xml');
-    const complaints = [start < 0 ? output : output.slice(0, start)];
-    // A document made by DOMParser is inert: nothing in it runs or loads.
-    const svg = start < 0 ? null : new DOMParser().parseFromString(output.slice(start), 'text/html').querySelector('svg');
-    if (svg) {
-      cleanDrawing(svg);
-      for (const group of [svg, ...svg.querySelectorAll('g, a')]) {
-        for (const node of [...group.childNodes]) {
-          if (node.nodeType === Node.TEXT_NODE && node.data.trim()) {
-            complaints.push(node.data);
-            node.remove();
-          }
-        }
-      }
-      graph.append(svg);
-      graph.hidden = false;
-    }
-
-    const complaint = complaints.map((text) => text.replaceAll('<unknown>:1: ', '').trim()).filter(Boolean).join('\n');
-    messages.textContent = complaint;
-    messages.hidden = !complaint;
+    // A document made by DOMParser is inert: nothing in it runs or loads. It is read as HTML
+    // because Graphviz doesn't escape every attribute, which would stop an XML parser.
+    const svg = new DOMParser().parseFromString(result.output, 'text/html').querySelector('svg');
+    cleanDrawing(svg);
+    graph.append(svg);
+    graph.hidden = false;
 
     const nodes = graph.querySelectorAll('.node').length;
     const edges = graph.querySelectorAll('.edge').length;
     const drawn = `${nodes} ${nodes === 1 ? 'node' : 'nodes'} and ${edges} ${edges === 1 ? 'edge' : 'edges'}`;
-    if (!svg) status.textContent = 'Graphviz could not draw this graph:';
-    else if (/^Error/m.test(complaint)) status.textContent = `Graphviz found an error, so only part of the graph may be drawn (${drawn}):`;
-    else if (complaint) status.textContent = `Graph drawn, with warnings (${drawn}):`;
+    if (complaints.some(({ level }) => level === 'error')) status.textContent = `Graphviz found an error, so only part of the graph may be drawn (${drawn}):`;
+    else if (complaints.length) status.textContent = `Graph drawn, with warnings (${drawn}):`;
     else status.textContent = `Graph drawn: ${drawn}.`;
   }
 
@@ -97,6 +131,11 @@
   let ownGraph = '';
 
   generateButton.addEventListener('click', drawGraph);
+  stopButton.addEventListener('click', () => {
+    startGraphviz();
+    status.textContent = 'Stopped.';
+    generateButton.focus();
+  });
   restoreButton.addEventListener('click', () => {
     graphText.value = ownGraph;
     restoreButton.hidden = true;
@@ -112,8 +151,6 @@
       graphText.value = pageText = byId(button.dataset.sample).textContent.trim();
       drawGraph();
     });
-    button.disabled = false;
   }
-  generateButton.textContent = 'Generate graph';
-  generateButton.disabled = false;
+  startGraphviz();
 })();

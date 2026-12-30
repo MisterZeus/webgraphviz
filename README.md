@@ -9,4 +9,4 @@ https://greeky.org/webgraphviz/
 ## Credits
 
 - Forked from [zackees/webgraphviz](https://github.com/zackees/webgraphviz) by Zachary Vorhies (MIT, see [LICENSE](LICENSE)).
-- `viz.js` is a build of [Viz.js](https://github.com/mdaines/viz-js), containing [Graphviz](https://graphviz.org/) 2.28.0. Both have licences of their own. The one change made here is that it looks up its own functions without `eval`, which the page's security policy blocks.
+- `viz-global.js` is [Viz.js](https://github.com/mdaines/viz-js) 3.32.0 by Michael Daines (MIT), containing [Graphviz](https://graphviz.org/) 16.1.3 and [Expat](https://libexpat.github.io/), which have licences of their own. It is the unchanged file from the [3.32.0 release](https://github.com/mdaines/viz-js/releases/tag/release-viz-3.32.0). To update it, replace it with the one from a newer release.
