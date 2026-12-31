@@ -76,6 +76,7 @@
   function failToStart(reason) {
     console.warn(reason);
     finishDrawing();
+    worker = null;
     generateButton.textContent = 'Generate graph';
     for (const button of [generateButton, ...sampleButtons]) button.disabled = true;
     status.textContent = 'Graphviz could not start. Try reloading the page, or a newer browser.';
@@ -88,6 +89,8 @@
   }
 
   function drawGraph() {
+    // Graphviz could not start, and the page already says so.
+    if (!worker) return;
     if (drawing) startGraphviz();
     status.textContent = '';
     messages.hidden = downloads.hidden = graph.hidden = true;
@@ -178,14 +181,15 @@
   } catch (error) {
     console.warn(error);
   }
-  graphText.addEventListener('input', () => {
+  function storeGraph() {
     try {
       if (graphText.value.trim()) localStorage.setItem(STORAGE_KEY, graphText.value);
       else localStorage.removeItem(STORAGE_KEY);
     } catch (error) {
       console.warn(error);
     }
-  });
+  }
+  graphText.addEventListener('input', storeGraph);
 
   generateButton.addEventListener('click', drawGraph);
   stopButton.addEventListener('click', () => {
@@ -195,6 +199,8 @@
   });
   restoreButton.addEventListener('click', () => {
     graphText.value = ownGraph;
+    // An edited sample may have been stored in its place.
+    storeGraph();
     restoreButton.hidden = true;
     graphText.focus();
     drawGraph();
